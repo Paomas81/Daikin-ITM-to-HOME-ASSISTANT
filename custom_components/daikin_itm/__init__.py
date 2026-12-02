@@ -5,6 +5,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import ItmClient
@@ -47,3 +48,18 @@ async def _async_options_updated(hass: HomeAssistant, entry: ItmConfigEntry) -> 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ItmConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: ItmConfigEntry, device: DeviceEntry
+) -> bool:
+    """Consente di eliminare da interfaccia i dispositivi di unità che l'iTM non riporta più
+    (ad esempio dopo averle rinominate sul pannello). Le unità ancora presenti e il
+    dispositivo dell'iTM stesso non si possono eliminare."""
+    coordinator = entry.runtime_data
+    hub = entry.unique_id
+    current = {f"{hub}_{key}" for key in (coordinator.data or {})}
+    for domain, ident in device.identifiers:
+        if domain == DOMAIN and (ident == hub or ident in current):
+            return False
+    return True
